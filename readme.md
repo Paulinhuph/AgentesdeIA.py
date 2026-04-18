@@ -32,10 +32,12 @@ Agente de planejamento com persistência de memória (Checkpoints).
 ### 4. 📦 Gestão de Estoque (TechStore)
 Agente focado em lógica de inventário e suporte a decisões de reposição de produtos.
 
+### 5. 👨🏻‍🏫 GeoAl Mentor
+Chatbot com memória de sessão para orientar profissionais de Geociências (Geologia e Geofísica) na transição para Ciência de Dados e Inteligência Artificial.
+
 ---
 
 ## 🛠️ Como Executar
-
 ### Pré-requisitos
 1. Ter o **LM Studio** rodando localmente (padrão: `http://127.0.0.1:1234`).
 2. Possuir um arquivo `credentials.json` na pasta do assistente de e-mail (obtido no Google Cloud Console).
