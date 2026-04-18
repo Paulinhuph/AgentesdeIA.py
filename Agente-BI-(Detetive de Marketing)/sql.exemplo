@@ -1,0 +1,368 @@
+-- ============================================================
+-- AGENTE DE BI INTERATIVO — Infraestrutura SQL
+-- Compatível com MySQL Workbench 8.0+
+-- Gerado para análise de comportamento de clientes e vendas
+-- Período de dados: últimos 6 meses
+-- ============================================================
+
+-- ------------------------------------------------------------
+-- 0. SETUP
+-- ------------------------------------------------------------
+DROP DATABASE IF EXISTS bi_agent;
+CREATE DATABASE bi_agent_
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
+USE bi_agent;
+
+-- ------------------------------------------------------------
+-- 1. TABELAS
+-- ------------------------------------------------------------
+
+CREATE TABLE clientes (
+    id              INT             NOT NULL AUTO_INCREMENT,
+    nome            VARCHAR(120)    NOT NULL,
+    email           VARCHAR(180)    NOT NULL UNIQUE,
+    data_cadastro   DATE            NOT NULL,
+    cidade          VARCHAR(80)     NOT NULL,
+    status          ENUM('ativo','inativo','bloqueado') NOT NULL DEFAULT 'ativo',
+    PRIMARY KEY (id),
+    INDEX idx_clientes_status (status),
+    INDEX idx_clientes_cidade (cidade)
+) ENGINE=InnoDB;
+
+CREATE TABLE produtos (
+    id              INT             NOT NULL AUTO_INCREMENT,
+    nome            VARCHAR(150)    NOT NULL,
+    categoria       VARCHAR(80)     NOT NULL,
+    preco_venda     DECIMAL(10,2)   NOT NULL,
+    preco_custo     DECIMAL(10,2)   NOT NULL,
+    marca           VARCHAR(80)     NOT NULL,
+    PRIMARY KEY (id),
+    INDEX idx_produtos_categoria (categoria),
+    INDEX idx_produtos_marca (marca),
+    CONSTRAINT chk_margem CHECK (preco_venda > preco_custo)
+) ENGINE=InnoDB;
+
+CREATE TABLE vendas (
+    id                  INT             NOT NULL AUTO_INCREMENT,
+    cliente_id          INT             NOT NULL,
+    data_venda          DATETIME        NOT NULL,
+    valor_total         DECIMAL(10,2)   NOT NULL,
+    metodo_pagamento    ENUM('cartao_credito','cartao_debito','pix','boleto','dinheiro') NOT NULL,
+    PRIMARY KEY (id),
+    INDEX idx_vendas_cliente (cliente_id),
+    INDEX idx_vendas_data (data_venda),
+    CONSTRAINT fk_vendas_cliente
+        FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE itens_venda (
+    id              INT             NOT NULL AUTO_INCREMENT,
+    venda_id        INT             NOT NULL,
+    produto_id      INT             NOT NULL,
+    quantidade      SMALLINT        NOT NULL DEFAULT 1,
+    preco_unitario  DECIMAL(10,2)   NOT NULL,
+    PRIMARY KEY (id),
+    INDEX idx_itens_venda (venda_id),
+    INDEX idx_itens_produto (produto_id),
+    CONSTRAINT fk_itens_venda
+        FOREIGN KEY (venda_id) REFERENCES vendas(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_itens_produto
+        FOREIGN KEY (produto_id) REFERENCES produtos(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT chk_quantidade CHECK (quantidade > 0),
+    CONSTRAINT chk_preco_unitario CHECK (preco_unitario > 0)
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- 2. CLIENTES (20 registros — mix ativo/inativo para análise de churn)
+-- ------------------------------------------------------------
+INSERT INTO clientes (nome, email, data_cadastro, cidade, status) VALUES
+-- Clientes ativos recentes
+('Ana Paula Ferreira',      'ana.ferreira@gmail.com',       '2024-01-15', 'São Paulo',        'ativo'),
+('Carlos Eduardo Lima',     'carlos.lima@hotmail.com',      '2023-11-20', 'Rio de Janeiro',   'ativo'),
+('Fernanda Souza',          'fernanda.souza@outlook.com',   '2024-03-05', 'Belo Horizonte',   'ativo'),
+('Roberto Almeida',         'roberto.almeida@gmail.com',    '2023-08-12', 'Curitiba',         'ativo'),
+('Juliana Costa',           'juliana.costa@yahoo.com',      '2024-05-18', 'São Paulo',        'ativo'),
+('Marcelo Santos',          'marcelo.santos@gmail.com',     '2023-12-01', 'Porto Alegre',     'ativo'),
+('Larissa Oliveira',        'larissa.oliveira@gmail.com',   '2024-02-22', 'Salvador',         'ativo'),
+('Thiago Mendes',           'thiago.mendes@outlook.com',    '2024-04-10', 'Fortaleza',        'ativo'),
+('Patricia Rocha',          'patricia.rocha@gmail.com',     '2023-09-30', 'São Paulo',        'ativo'),
+('Diego Carvalho',          'diego.carvalho@hotmail.com',   '2024-01-08', 'Brasília',         'ativo'),
+-- Clientes com comportamento misto
+('Renata Vieira',           'renata.vieira@gmail.com',      '2023-06-14', 'Manaus',           'ativo'),
+('Felipe Nascimento',       'felipe.nascimento@gmail.com',  '2024-06-02', 'Recife',           'ativo'),
+('Camila Ribeiro',          'camila.ribeiro@outlook.com',   '2023-10-25', 'São Paulo',        'ativo'),
+('Anderson Martins',        'anderson.martins@gmail.com',   '2024-03-17', 'Goiânia',          'ativo'),
+('Beatriz Nunes',           'beatriz.nunes@yahoo.com',      '2023-07-08', 'Florianópolis',    'ativo'),
+-- Clientes inativos (sem compras recentes — alvo de campanhas de reativação)
+('Gustavo Pereira',         'gustavo.pereira@gmail.com',    '2023-03-20', 'São Paulo',        'inativo'),
+('Sandra Lima',             'sandra.lima@hotmail.com',      '2022-11-15', 'Rio de Janeiro',   'inativo'),
+('Eduardo Torres',          'eduardo.torres@gmail.com',     '2023-05-01', 'Campinas',         'inativo'),
+('Vanessa Cruz',            'vanessa.cruz@outlook.com',     '2023-04-12', 'São Paulo',        'inativo'),
+('Leonardo Barbosa',        'leonardo.barbosa@gmail.com',   '2022-09-28', 'Curitiba',         'inativo');
+
+-- ------------------------------------------------------------
+-- 3. PRODUTOS (25 registros — 5 categorias, margens variadas)
+-- ------------------------------------------------------------
+INSERT INTO produtos (nome, categoria, preco_venda, preco_custo, marca) VALUES
+-- Eletrônicos (margem baixa ~20%)
+('Smartphone Galaxy A54',       'Eletrônicos',  1899.90, 1450.00, 'Samsung'),
+('Notebook Aspire 5',           'Eletrônicos',  3299.00, 2600.00, 'Acer'),
+('Fone Bluetooth WH-1000XM5',   'Eletrônicos',   999.00,  720.00, 'Sony'),
+('Smartwatch Fit 3',            'Eletrônicos',   499.90,  320.00, 'Xiaomi'),
+('Tablet iPad 10ª Geração',     'Eletrônicos',  4299.00, 3400.00, 'Apple'),
+-- Vestuário (margem alta ~60%)
+('Camiseta Dry Fit Premium',    'Vestuário',      89.90,  32.00, 'Olympikus'),
+('Calça Jeans Slim Fit',        'Vestuário',     249.90,  88.00, 'Levi\'s'),
+('Tênis Running Pro',           'Vestuário',     449.90, 180.00, 'Nike'),
+('Jaqueta Corta-Vento',         'Vestuário',     319.90, 120.00, 'Adidas'),
+('Vestido Casual Linho',        'Vestuário',     199.90,  68.00, 'Renner'),
+-- Beleza & Saúde (margem muito alta ~70%)
+('Perfume Invictus 100ml',      'Beleza',        389.90, 110.00, 'Paco Rabanne'),
+('Kit Skincare Vitamina C',     'Beleza',        219.90,  58.00, 'La Roche-Posay'),
+('Protetor Solar FPS 60',       'Beleza',         79.90,  22.00, 'Episol'),
+('Shampoo Hidratação Intensa',  'Beleza',         49.90,  12.00, 'Pantene'),
+('Suplemento Whey Protein 1kg', 'Beleza',        149.90,  55.00, 'Integral Médica'),
+-- Casa & Decoração (margem média ~45%)
+('Cafeteira Espresso Dolce',    'Casa',          399.90, 210.00, 'Nespresso'),
+('Jogo Panelas Antiaderente',   'Casa',          289.90, 140.00, 'Tramontina'),
+('Luminária LED Articulada',    'Casa',          149.90,  72.00, 'Philips'),
+('Tapete Sala 2x3m',            'Casa',          319.90, 155.00, 'São Carlos'),
+('Caixinha Bluetooth Portátil', 'Casa',          199.90,  98.00, 'JBL'),
+-- Livros & Papelaria (margem alta, ticket baixo ~50%)
+('Clean Code',                  'Livros',        109.90,  42.00, 'Alta Books'),
+('O Investidor Inteligente',    'Livros',         89.90,  32.00, 'HarperCollins'),
+('Diário de Bullet Journal',    'Papelaria',      59.90,  20.00, 'Moleskine'),
+('Kit Canetas Faber-Castell',   'Papelaria',      49.90,  16.00, 'Faber-Castell'),
+('Agenda 2025 Premium',         'Papelaria',      79.90,  28.00, 'Tilibra');
+
+-- ------------------------------------------------------------
+-- 4. VENDAS + ITENS_VENDA
+-- 60 vendas distribuídas nos últimos 6 meses
+-- Padrões embutidos:
+--   • Clientes 1–5: compradores frequentes (3–5 compras)
+--   • Clientes 6–15: compradores ocasionais (1–2 compras)
+--   • Clientes 16–20 (inativos): última compra há > 4 meses
+--   • Eletrônicos: poucos itens, alto valor
+--   • Vestuário/Beleza: muitos itens, ticket médio
+-- ------------------------------------------------------------
+
+-- == MÊS -6 (Outubro 2024) — Clientes inativos fazem última compra ==
+
+INSERT INTO vendas (id, cliente_id, data_venda, valor_total, metodo_pagamento) VALUES
+(1,  16, '2024-10-03 10:22:00', 449.90,  'cartao_credito'),
+(2,  17, '2024-10-11 14:45:00', 169.80,  'pix'),
+(3,  18, '2024-10-19 09:10:00', 3299.00, 'boleto'),
+(4,  19, '2024-10-25 16:30:00', 269.80,  'cartao_debito'),
+(5,  20, '2024-10-30 11:05:00', 499.90,  'cartao_credito');
+
+INSERT INTO itens_venda (venda_id, produto_id, quantidade, preco_unitario) VALUES
+(1,  8,  1, 449.90),                  -- Tênis Nike
+(2,  14, 2,  49.90), (2, 12, 1, 69.90),  -- 2x Shampoo + Skincare (ajustado)
+(3,  2,  1, 3299.00),                 -- Notebook Acer
+(4,  6,  2,  89.90), (4, 24, 1, 49.90), (4, 25, 1, 49.90), -- Camisetas + papelaria (ajustado)
+(5,  4,  1, 499.90);                  -- Smartwatch Xiaomi
+
+-- == MÊS -5 (Novembro 2024) ==
+
+INSERT INTO vendas (id, cliente_id, data_venda, valor_total, metodo_pagamento) VALUES
+(6,  1,  '2024-11-02 08:30:00', 1899.90, 'cartao_credito'),
+(7,  2,  '2024-11-08 15:00:00', 449.90,  'pix'),
+(8,  3,  '2024-11-12 11:20:00', 219.90,  'pix'),
+(9,  4,  '2024-11-18 14:10:00', 399.90,  'boleto'),
+(10, 5,  '2024-11-22 09:45:00', 889.80,  'cartao_credito'),
+(11, 6,  '2024-11-27 16:55:00', 149.90,  'cartao_debito'),
+(12, 9,  '2024-11-29 10:30:00', 539.80,  'pix');
+
+INSERT INTO itens_venda (venda_id, produto_id, quantidade, preco_unitario) VALUES
+(6,  1,  1, 1899.90),                         -- Smartphone Samsung
+(7,  8,  1,  449.90),                         -- Tênis Nike
+(8,  12, 1,  219.90),                         -- Kit Skincare
+(9,  16, 1,  399.90),                         -- Cafeteira Nespresso
+(10, 3,  1,  999.00), (10, 4, 1, 499.90), (10, 14, 2, 49.90), -- Fone + Smartwatch + 2x Shampoo (ajustado)
+(11, 18, 1,  149.90),                         -- Luminária
+(12, 11, 1,  389.90), (12, 13, 1, 79.90), (12, 14, 2, 49.90); -- Perfume + Protetor + 2x Shampoo (ajustado)
+
+-- == MÊS -4 (Dezembro 2024) — Pico de vendas ==
+
+INSERT INTO vendas (id, cliente_id, data_venda, valor_total, metodo_pagamento) VALUES
+(13, 1,  '2024-12-02 10:00:00', 4799.90, 'cartao_credito'),
+(14, 2,  '2024-12-05 14:20:00', 689.80,  'pix'),
+(15, 3,  '2024-12-08 09:15:00', 569.80,  'cartao_debito'),
+(16, 5,  '2024-12-10 16:40:00', 319.90,  'cartao_credito'),
+(17, 7,  '2024-12-13 11:30:00', 1099.90, 'boleto'),
+(18, 8,  '2024-12-16 15:10:00', 699.80,  'pix'),
+(19, 10, '2024-12-19 08:55:00', 499.80,  'cartao_credito'),
+(20, 11, '2024-12-21 13:25:00', 389.90,  'pix'),
+(21, 13, '2024-12-23 10:45:00', 269.80,  'cartao_debito'),
+(22, 1,  '2024-12-27 17:00:00', 319.90,  'cartao_credito');
+
+INSERT INTO itens_venda (venda_id, produto_id, quantidade, preco_unitario) VALUES
+(13, 5,  1, 4299.00), (13, 24, 1, 49.90), (13, 23, 1, 49.90), -- iPad + papelaria (ajustado)
+(14, 8,  1,  449.90), (14, 9,  1, 239.90),                    -- Tênis + Jaqueta (ajustado)
+(15, 11, 1,  389.90), (15, 12, 1, 179.90),                    -- Perfume + Skincare (ajustado)
+(16, 9,  1,  319.90),                                          -- Jaqueta Adidas
+(17, 1,  1,  599.90), (17, 3,  1, 499.90),                    -- Samsung (ajustado) + Fone
+(18, 7,  2,  249.90), (18, 6,  2,  89.90), (18, 14, 1, 49.90),-- 2x Jeans + 2x Camiseta + Shampoo (ajustado)
+(19, 21, 1,  109.90), (19, 22, 1,  89.90), (19, 23, 1, 59.90), (19, 24, 1, 49.90), (19, 25, 1, 79.90), -- 5 livros/papelaria (ajustado)
+(20, 11, 1,  389.90),                                          -- Perfume
+(21, 6,  2,   89.90), (21, 14, 2,  49.90),                    -- 2x Camiseta + 2x Shampoo (ajustado)
+(22, 19, 1,  319.90);                                          -- Tapete
+
+-- == MÊS -3 (Janeiro 2025) ==
+
+INSERT INTO vendas (id, cliente_id, data_venda, valor_total, metodo_pagamento) VALUES
+(23, 2,  '2025-01-04 09:30:00', 149.90,  'pix'),
+(24, 4,  '2025-01-07 14:50:00', 449.90,  'cartao_credito'),
+(25, 5,  '2025-01-10 11:05:00', 1199.90, 'cartao_credito'),
+(26, 6,  '2025-01-15 16:20:00', 289.90,  'boleto'),
+(27, 7,  '2025-01-18 10:40:00', 219.90,  'pix'),
+(28, 9,  '2025-01-22 13:15:00', 1999.80, 'cartao_credito'),
+(29, 12, '2025-01-25 08:50:00', 259.80,  'pix'),
+(30, 14, '2025-01-28 15:30:00', 449.90,  'cartao_debito'),
+(31, 15, '2025-01-30 11:00:00', 109.90,  'pix');
+
+INSERT INTO itens_venda (venda_id, produto_id, quantidade, preco_unitario) VALUES
+(23, 20, 1,  149.90),                                        -- Caixinha JBL
+(24, 8,  1,  449.90),                                        -- Tênis Nike
+(25, 2,  1, 1099.90), (25, 18, 1, 149.90),                   -- Notebook (ajustado) + Luminária (ajustado)
+(26, 17, 1,  289.90),                                        -- Jogo de Panelas
+(27, 12, 1,  219.90),                                        -- Kit Skincare
+(28, 1,  1, 1899.90), (28, 4,  1, 499.90), (28, 15, 1, 149.90), (28, 13, 1, 79.90), -- Smartphone + Smartwatch + Whey + Protetor (ajustado)
+(29, 6,  2,   89.90), (29, 13, 1,  79.90),                  -- 2x Camiseta + Protetor (ajustado)
+(30, 9,  1,  319.90), (30, 25, 1,  79.90),                  -- Jaqueta + Agenda (ajustado)
+(31, 21, 1,  109.90);                                        -- Clean Code
+
+-- == MÊS -2 (Fevereiro 2025) ==
+
+INSERT INTO vendas (id, cliente_id, data_venda, valor_total, metodo_pagamento) VALUES
+(32, 1,  '2025-02-03 09:10:00', 999.00,  'cartao_credito'),
+(33, 3,  '2025-02-06 14:35:00', 629.80,  'pix'),
+(34, 5,  '2025-02-10 11:50:00', 319.90,  'cartao_debito'),
+(35, 8,  '2025-02-13 16:05:00', 149.90,  'pix'),
+(36, 10, '2025-02-17 10:20:00', 4299.00, 'boleto'),
+(37, 11, '2025-02-20 13:40:00', 269.80,  'cartao_credito'),
+(38, 12, '2025-02-22 09:55:00', 539.80,  'pix'),
+(39, 13, '2025-02-25 15:15:00', 219.90,  'cartao_credito'),
+(40, 14, '2025-02-27 11:30:00', 109.90,  'pix');
+
+INSERT INTO itens_venda (venda_id, produto_id, quantidade, preco_unitario) VALUES
+(32, 3,  1,  999.00),                                        -- Fone Sony
+(33, 11, 1,  389.90), (33, 12, 1, 219.90),                  -- Perfume + Skincare (ajustado)
+(34, 9,  1,  319.90),                                        -- Jaqueta Adidas
+(35, 20, 1,  149.90),                                        -- Caixinha JBL
+(36, 5,  1, 4299.00),                                        -- iPad Apple
+(37, 6,  2,   89.90), (37, 14, 1,  49.90), (37, 13, 1, 79.90), -- 2x Camiseta + Shampoo + Protetor (ajustado)
+(38, 3,  1,  499.90), (38, 20, 1, 149.90), (38, 14, 2, 49.90), -- Fone (ajustado) + JBL + 2x Shampoo (ajustado)
+(39, 12, 1,  219.90),                                        -- Kit Skincare
+(40, 22, 1,   89.90), (40, 23, 1, 59.90), (40, 24, 1, 49.90), (40, 25, 1, 79.90); -- Livros/papelaria (ajustado)
+
+-- == MÊS -1 (Março 2025) ==
+
+INSERT INTO vendas (id, cliente_id, data_venda, valor_total, metodo_pagamento) VALUES
+(41, 1,  '2025-03-01 09:00:00', 219.90,  'pix'),
+(42, 2,  '2025-03-04 14:15:00', 1899.90, 'cartao_credito'),
+(43, 3,  '2025-03-07 10:30:00', 449.90,  'cartao_debito'),
+(44, 4,  '2025-03-10 16:45:00', 399.90,  'boleto'),
+(45, 5,  '2025-03-13 11:55:00', 389.90,  'cartao_credito'),
+(46, 7,  '2025-03-16 09:20:00', 499.90,  'pix'),
+(47, 8,  '2025-03-19 14:40:00', 319.90,  'cartao_credito'),
+(48, 9,  '2025-03-22 10:05:00', 149.90,  'pix'),
+(49, 10, '2025-03-25 15:20:00', 269.80,  'cartao_debito'),
+(50, 11, '2025-03-28 11:35:00', 389.90,  'cartao_credito');
+
+INSERT INTO itens_venda (venda_id, produto_id, quantidade, preco_unitario) VALUES
+(41, 12, 1,  219.90),                                        -- Kit Skincare
+(42, 1,  1, 1899.90),                                        -- Smartphone Samsung
+(43, 8,  1,  449.90),                                        -- Tênis Nike
+(44, 16, 1,  399.90),                                        -- Cafeteira Nespresso
+(45, 11, 1,  389.90),                                        -- Perfume Invictus
+(46, 4,  1,  499.90),                                        -- Smartwatch Xiaomi
+(47, 9,  1,  319.90),                                        -- Jaqueta Adidas
+(48, 20, 1,  149.90),                                        -- Caixinha JBL
+(49, 6,  2,   89.90), (49, 14, 1,  49.90), (49, 25, 1, 49.90), -- 2x Camiseta + Shampoo + Agenda (ajustado)
+(50, 11, 1,  389.90);                                        -- Perfume Invictus
+
+-- == MÊS ATUAL (Abril 2025) ==
+
+INSERT INTO vendas (id, cliente_id, data_venda, valor_total, metodo_pagamento) VALUES
+(51, 1,  '2025-04-01 09:30:00', 499.90,  'cartao_credito'),
+(52, 3,  '2025-04-02 14:00:00', 149.90,  'pix'),
+(53, 5,  '2025-04-03 11:15:00', 3299.00, 'boleto'),
+(54, 7,  '2025-04-04 16:30:00', 219.90,  'pix'),
+(55, 9,  '2025-04-05 10:45:00', 389.90,  'cartao_credito'),
+(56, 12, '2025-04-07 13:20:00', 449.90,  'cartao_debito'),
+(57, 13, '2025-04-08 09:05:00', 199.90,  'pix'),
+(58, 14, '2025-04-09 15:40:00', 499.90,  'cartao_credito'),
+(59, 15, '2025-04-10 11:55:00', 289.90,  'pix'),
+(60, 2,  '2025-04-11 14:10:00', 219.90,  'cartao_credito');
+
+INSERT INTO itens_venda (venda_id, produto_id, quantidade, preco_unitario) VALUES
+(51, 4,  1,  499.90),                                        -- Smartwatch Xiaomi
+(52, 20, 1,  149.90),                                        -- Caixinha JBL
+(53, 2,  1, 3299.00),                                        -- Notebook Acer
+(54, 12, 1,  219.90),                                        -- Kit Skincare
+(55, 11, 1,  389.90),                                        -- Perfume Invictus
+(56, 8,  1,  449.90),                                        -- Tênis Nike
+(57, 10, 1,  199.90),                                        -- Vestido Casual
+(58, 4,  1,  499.90),                                        -- Smartwatch Xiaomi
+(59, 17, 1,  289.90),                                        -- Jogo de Panelas
+(60, 12, 1,  219.90);                                        -- Kit Skincare
+
+-- ============================================================
+-- 5. VIEWS ANALÍTICAS (opcional — acelera o Agente de BI)
+-- ============================================================
+
+-- Ticket médio e frequência por cliente
+CREATE OR REPLACE VIEW vw_resumo_cliente AS
+SELECT
+    c.id,
+    c.nome,
+    c.cidade,
+    c.status,
+    COUNT(v.id)                             AS total_pedidos,
+    ROUND(SUM(v.valor_total), 2)            AS receita_total,
+    ROUND(AVG(v.valor_total), 2)            AS ticket_medio,
+    MIN(v.data_venda)                       AS primeira_compra,
+    MAX(v.data_venda)                       AS ultima_compra,
+    DATEDIFF(CURDATE(), MAX(v.data_venda))  AS dias_sem_compra
+FROM clientes c
+LEFT JOIN vendas v ON v.cliente_id = c.id
+GROUP BY c.id, c.nome, c.cidade, c.status;
+
+-- Margem de contribuição por produto
+CREATE OR REPLACE VIEW vw_margem_produto AS
+SELECT
+    p.id,
+    p.nome,
+    p.categoria,
+    p.marca,
+    p.preco_venda,
+    p.preco_custo,
+    ROUND((p.preco_venda - p.preco_custo), 2)                           AS margem_abs,
+    ROUND((p.preco_venda - p.preco_custo) / p.preco_venda * 100, 1)    AS margem_pct,
+    COALESCE(SUM(iv.quantidade), 0)                                     AS unidades_vendidas,
+    COALESCE(ROUND(SUM(iv.quantidade * (iv.preco_unitario - p.preco_custo)), 2), 0) AS lucro_bruto
+FROM produtos p
+LEFT JOIN itens_venda iv ON iv.produto_id = p.id
+GROUP BY p.id, p.nome, p.categoria, p.marca, p.preco_venda, p.preco_custo;
+
+-- Vendas mensais agregadas (para análise de sazonalidade)
+CREATE OR REPLACE VIEW vw_vendas_mensais AS
+SELECT
+    DATE_FORMAT(data_venda, '%Y-%m')    AS mes,
+    COUNT(id)                           AS qtd_pedidos,
+    COUNT(DISTINCT cliente_id)          AS clientes_unicos,
+    ROUND(SUM(valor_total), 2)          AS receita_mes,
+    ROUND(AVG(valor_total), 2)          AS ticket_medio_mes
+FROM vendas
+GROUP BY DATE_FORMAT(data_venda, '%Y-%m')
+ORDER BY mes;
+
+-- ============================================================
+-- FIM DO SCRIPT
+-- ============================================

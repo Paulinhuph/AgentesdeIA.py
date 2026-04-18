@@ -1,0 +1,16 @@
+# Segredos
+.env
+credentials.json
+token.json
+
+# Bancos de Dados
+*.db
+*.db-shm
+*.db-wal
+
+# Lixo do Python e IDE
+__pycache__/
+*.pyc
+.vscode/
+venv/
+.venv/
