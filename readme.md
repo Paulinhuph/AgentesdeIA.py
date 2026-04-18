@@ -45,4 +45,4 @@ Chatbot com memória de sessão para orientar profissionais de Geociências (Geo
 ### Instalação
 1. Clone o repositório:
    ```bash
-   git clone [https://github.com/SEU_USUARIO/AgentesdeIA.git](https://github.com/Paulinhuph/AgentesdeIA.git)
+   git clone [https://github.com/Paulinhuph/AgentesdeIA.git](https://github.com/Paulinhuph/AgentesdeIA.git)
