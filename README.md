@@ -1,6 +1,6 @@
 # 🤖 Ecossistema de Agentes de IA - Paulo Henrique 
 
-Este repositório reúne uma série de agentes inteligentes desenvolvidos durante meus estudos em **Análise e Desenvolvimento de Sistemas**. O foco principal é a aplicação prática de LLMs locais, orquestração de grafos de estado e integração com APIs de produtividade.
+Este repositório reúne uma série de agentes inteligentes desenvolvidos durante meus estudos em **Inteligência Artificial**. O foco principal é a aplicação prática de LLMs locais, orquestração de grafos de estado e integração com APIs de produtividade.
 
 ---
 
