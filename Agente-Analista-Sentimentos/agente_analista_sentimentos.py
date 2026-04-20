@@ -26,7 +26,7 @@ for index, linha in dados.iterrows():
     print(f"Trecho: {texto_original[:80]}...")
     print("-" * 50)
 
-# 4. RESUMO FINAL (Mantenha fora do loop, sem espaços no início)
+# 4. RESUMO FINAL 
 print("\n--- 📊 RESUMO FINAL DA OPERAÇÃO ---")
 # Aqui fazemos a contagem uma única vez após processar tudo
 dados['Sentimento'] = dados[coluna_texto].apply(lambda x: analisador.predict(x).output)
