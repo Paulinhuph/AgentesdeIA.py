@@ -13,4 +13,4 @@ __pycache__/
 *.pyc
 .vscode/
 venv/
-.venv/
+.venv/git rm -r --cached .
