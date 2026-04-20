@@ -1,5 +1,5 @@
-import pandas as pd
-from pysentimiento import create_analyzer # import do modelo
+import pandas as pd 
+from pysentimiento import create_analyzer # import do modelo diretamente do hugging face
 import os
 
 # 1. Setup do Analisador (Modelo PT-BR)
@@ -29,5 +29,5 @@ for index, linha in dados.iterrows():
 # 4. RESUMO FINAL 
 print("\n--- 📊 RESUMO FINAL DA OPERAÇÃO ---")
 # Aqui fazemos a contagem uma única vez após processar tudo
-dados['Sentimento'] = dados[coluna_texto].apply(lambda x: analisador.predict(x).output)
+dados['Sentimento'] = dados[coluna_texto].apply(lambda x: analisador.predict(x).output) 
 print(dados['Sentimento'].value_counts())
