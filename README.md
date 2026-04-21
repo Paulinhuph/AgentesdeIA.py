@@ -38,6 +38,7 @@ Chatbot com memória de sessão para orientar profissionais de Geociências (Geo
 ### 6. 😊 Analista de Sentimentos
 Agente especializado na análise de sentimentos em avaliações e comentários de clientes.
 * **Destaque:** Processamento de datasets CSV com técnicas de NLP para classificação emocional.
+https://huggingface.co/spaces/Paulinhuph/Agente_Analista_Sentimento
 
 ---
 
